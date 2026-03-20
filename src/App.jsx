@@ -472,16 +472,21 @@ function HSBoard({ questions, onSelectQuestion, onBack }) {
         {questions.map((q, i) => (
           <button
             key={i}
-            onClick={() => !q.solved && onSelectQuestion(i)}
+            onClick={() => !q.solved && !q.wrong && onSelectQuestion(i)}
             className={`
-              p-4 rounded-xl font-bold text-lg transition-all duration-300
+              p-4 rounded-xl font-bold text-lg transition-all duration-300 relative
               ${q.solved 
                 ? 'bg-green-600/50 text-green-200 cursor-default' 
-                : 'bg-purple-700/50 hover:bg-purple-600 text-white hover:scale-105'
+                : q.wrong
+                  ? 'bg-red-600/70 text-red-200 cursor-default'
+                  : 'bg-purple-700/50 hover:bg-purple-600 text-white hover:scale-105'
               }
             `}
           >
             {i + 1}
+            {q.wrong && (
+              <span className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-3xl">✕</span>
+            )}
           </button>
         ))}
       </div>
@@ -492,8 +497,6 @@ function HSBoard({ questions, onSelectQuestion, onBack }) {
 function HSQuizScreen({ question, onSubmit, onBack, timeLimit }) {
   const [answer, setAnswer] = useState('')
   const [timeLeft, setTimeLeft] = useState(timeLimit)
-  const [showFeedback, setShowFeedback] = useState(false)
-  const [isCorrect, setIsCorrect] = useState(false)
   const inputRef = useRef(null)
   const timerRef = useRef(null)
   
@@ -505,34 +508,26 @@ function HSQuizScreen({ question, onSubmit, onBack, timeLimit }) {
     setTimeLeft(timeLimit)
     if (timerRef.current) clearInterval(timerRef.current)
     
-    if (!showFeedback) {
-      timerRef.current = setInterval(() => {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            clearInterval(timerRef.current)
-            return 0
-          }
-          return prev - 1
-        })
-      }, 1000)
-    }
+    timerRef.current = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current)
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
     
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [question, showFeedback, timeLimit])
+  }, [question, timeLimit])
   
   const handleSubmit = () => {
     const correct = answer.trim() === question.answer
-    setIsCorrect(correct)
-    setShowFeedback(true)
-    
-    setTimeout(() => {
-      onSubmit(correct)
-      setShowFeedback(false)
-      setAnswer('')
-      setTimeLeft(timeLimit)
-    }, 1500)
+    onSubmit(correct)
+    setAnswer('')
+    setTimeLeft(timeLimit)
   }
   
   const progress = (timeLeft / timeLimit) * 100
@@ -556,21 +551,15 @@ function HSQuizScreen({ question, onSubmit, onBack, timeLimit }) {
         {question.question}
       </div>
       
-      {showFeedback ? (
-        <div className={`text-3xl font-bold text-center py-4 rounded-2xl mb-6 ${isCorrect ? 'bg-green-600' : 'bg-red-600'}`}>
-          {isCorrect ? '✅ Correct!' : `❌ Wrong! Answer: ${question.answer}`}
-        </div>
-      ) : (
-        <input
-          ref={inputRef}
-          type="text"
-          value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-          className="w-full p-5 rounded-2xl bg-white text-black text-3xl text-center font-bold mb-6 focus:ring-4 ring-purple-500 outline-none"
-          placeholder="Enter answer"
-        />
-      )}
+      <input
+        ref={inputRef}
+        type="text"
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+        className="w-full p-5 rounded-2xl bg-white text-black text-3xl text-center font-bold mb-6 focus:ring-4 ring-purple-500 outline-none"
+        placeholder="Enter answer"
+      />
       
       <div className="flex gap-4">
         <button 
@@ -792,14 +781,32 @@ function App() {
     setScreen('samQuiz')
   }
   
-  const handleSAMSubmit = (correct) => {
+  const handleSAMSubmit = async (correct) => {
     if (correct) {
       setScore(prev => prev + 1)
       const newStreak = streak + 1
       setStreak(newStreak)
       setMaxStreak(prev => Math.max(prev, newStreak))
+      await Swal.fire({
+        title: '✅ Correct!',
+        text: 'Great job! Keep going!',
+        icon: 'success',
+        timer: 1000,
+        showConfirmButton: false,
+        background: '#1a1a2e',
+        color: '#fff'
+      })
     } else {
       setStreak(0)
+      await Swal.fire({
+        title: '❌ Wrong!',
+        text: `The correct answer is: ${questions[currentQuestion].answer}`,
+        icon: 'error',
+        timer: 1500,
+        showConfirmButton: false,
+        background: '#1a1a2e',
+        color: '#fff'
+      })
     }
     
     if (currentQuestion < questions.length - 1) {
@@ -835,19 +842,43 @@ function App() {
     setScreen('hsQuiz')
   }
   
-  const handleHSSubmit = (correct) => {
+  const handleHSSubmit = async (correct) => {
+    // Mark as wrong if incorrect (so we can show red with X on the board)
     setQuestions(prev => {
       const newQuestions = [...prev]
-      newQuestions[currentQuestion] = { ...newQuestions[currentQuestion], solved: correct }
+      newQuestions[currentQuestion] = { 
+        ...newQuestions[currentQuestion], 
+        solved: correct,
+        wrong: !correct 
+      }
       return newQuestions
     })
     
     if (correct) {
       setScore(prev => prev + 1)
+      await Swal.fire({
+        title: '✅ Correct!',
+        text: 'Great job!',
+        icon: 'success',
+        timer: 1000,
+        showConfirmButton: false,
+        background: '#1a1a2e',
+        color: '#fff'
+      })
+    } else {
+      await Swal.fire({
+        title: '❌ Wrong!',
+        text: `The correct answer is: ${questions[currentQuestion].answer}`,
+        icon: 'error',
+        timer: 1500,
+        showConfirmButton: false,
+        background: '#1a1a2e',
+        color: '#fff'
+      })
     }
     
-    // Check if all questions are solved
-    const remaining = questions.filter((q, i) => q.solved === false && i !== currentQuestion).length
+    // Check if all questions are answered (correct or wrong)
+    const remaining = questions.filter((q, i) => !q.solved && !q.wrong && i !== currentQuestion).length
     if (remaining === 0) {
       setScreen('end')
     } else {
@@ -883,7 +914,7 @@ function App() {
   }
   
   return (
-    <div className="gradient-bg min-h-screen text-white flex flex-col items-center justify-center p-4">
+    <div className="gradient-bg min-h-screen text-white flex flex-col items-center justify-center p-4 pb-16">
       {screen === 'home' && (
         <HomeScreen onStartSAM={handleStartSAM} onStartHS={handleStartHS} />
       )}
@@ -956,6 +987,9 @@ function App() {
           mode={mode}
         />
       )}
+      <footer className="absolute bottom-0 left-0 right-0 text-center py-3 text-sm text-gray-400 bg-black/30">
+        Created by: Lovely Ann Patlunag
+      </footer>
     </div>
   )
 }
