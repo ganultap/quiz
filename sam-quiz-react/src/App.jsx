@@ -856,6 +856,18 @@ function HSQuizScreen({ question, onSubmit, onBack, timeLimit }) {
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timerRef.current)
+          // Show SweetAlert2 when time is up and redirect to grid
+          Swal.fire({
+            title: '⏰ Time\'s Up!',
+            text: 'Returning to the question grid...',
+            icon: 'warning',
+            timer: 1500,
+            showConfirmButton: false,
+            background: '#1e293b',
+            color: '#ffffff'
+          }).then(() => {
+            onBack()
+          })
           return 0
         }
         return prev - 1
@@ -865,7 +877,7 @@ function HSQuizScreen({ question, onSubmit, onBack, timeLimit }) {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [question, timeLimit])
+  }, [question, timeLimit, onBack])
   
   const handleSubmit = () => {
     const correct = answer.trim() === question.answer
