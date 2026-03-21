@@ -951,6 +951,18 @@ function QuizScreen({
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timerRef.current)
+          // Show SweetAlert2 when time is up
+          Swal.fire({
+            title: '⏰ Time\'s Up!',
+            text: 'Moving to the next question...',
+            icon: 'warning',
+            timer: 1500,
+            showConfirmButton: false,
+            background: '#1e293b',
+            color: '#ffffff'
+          }).then(() => {
+            onSkip()
+          })
           return 0
         }
         return prev - 1
@@ -960,7 +972,7 @@ function QuizScreen({
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [questionNum, timeLimit])
+  }, [questionNum, timeLimit, onSkip])
   
   const progress = (timeLeft / timeLimit) * 100
   const overallProgress = ((questionNum) / totalQuestions) * 100
