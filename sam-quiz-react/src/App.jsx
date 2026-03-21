@@ -119,11 +119,60 @@ function generateWordProblemQuestions(difficulty, count) {
     ],
     medium: [
       (a, b) => ({ q: `There are ${a} boxes. Each box has ${b} candies. How many candies are there in all?`, ans: String(a * b) }),
-      (a, b) => ({ q: `A shop has ${a} toys. It sells ${b} toys. How many toys are left?`, ans: String(a - b) })
+      (a, b) => ({ q: `A shop has ${a} toys. It sells ${b} toys. How many toys are left?`, ans: String(a - b) }),
+      // Algebra word problems - 2 people
+      (b, diff) => {
+        // Person A has b, Person B has b + diff (or b * multiplier)
+        const type = randomInt(1, 2)
+        if (type === 1) {
+          // Sum and difference: A + B = total, B = A + diff
+          const a = b
+          const total = a + (a + diff)
+          return { q: `Anna and Ben have ${total} stickers together. Ben has ${diff} more stickers than Anna. How many stickers does Ben have?`, ans: String(a + diff) }
+        } else {
+          // Multiplier: B = A * multiplier
+          const a = b
+          const mult = randomInt(2, 3)
+          const total = a + (a * mult)
+          return { q: `Anna and Ben have ${total} stickers together. Ben has ${mult} times as many stickers as Anna. How many stickers does Ben have?`, ans: String(a * mult) }
+        }
+      }
     ],
     hard: [
       (a, b, c) => ({ q: `Sam has ${a} candies. He gives ${b} candies to each of ${c} children. How many candies are left?`, ans: String(a - (b * c)) }),
-      (a, b) => ({ q: `There are ${a} candies shared equally among ${b} children. How many candies does each child get?`, ans: String(Math.floor(a / b)) })
+      (a, b) => ({ q: `There are ${a} candies shared equally among ${b} children. How many candies does each child get?`, ans: String(Math.floor(a / b)) }),
+      // Algebra word problems - 3 people with multiple relationships (like the example)
+      () => {
+        const names = [
+          ['Ellen', 'Giselle', 'Brenda'],
+          ['Anna', 'Beth', 'Carla'],
+          ['Kate', 'Lisa', 'Mia'],
+          ['Rose', 'Sue', 'Tina'],
+          ['Amy', 'Beth', 'Cara']
+        ]
+        const items = [
+          ['muffins', 'muffins'],
+          ['cookies', 'cookies'],
+          ['cakes', 'cakes'],
+          ['pies', 'pies'],
+          ['cupcakes', 'cupcakes']
+        ]
+        const nameSet = names[randomInt(0, names.length - 1)]
+        const item = items[randomInt(0, items.length - 1)]
+        
+        // Solve: B + G + E = total, G = 2B, E = G - diff
+        // Total = B + 2B + (2B - diff) = 5B - diff
+        // B = (total + diff) / 5
+        const diff = randomInt(5, 15)
+        const b = randomInt(5, 20)
+        const total = 5 * b - diff
+        
+        const [name1, name2, name3] = nameSet
+        const q = `${name1}, ${name2}, and ${name3} bake ${total} ${item[0]}. ${name2} bakes twice as many ${item[1]} as ${name3}. ${name1} bakes ${diff} fewer ${item[1]} than ${name2}. How many ${item[1]} does ${name1} bake?`
+        const ans = String(2 * b - diff)
+        
+        return { q, ans }
+      }
     ]
   }
   
@@ -133,16 +182,28 @@ function generateWordProblemQuestions(difficulty, count) {
   while (questions.length < count) {
     let params
     if (difficulty === 'hard') {
-      const a = randomInt(20, 100)
-      const b = randomInt(2, 10)
-      const c = randomInt(2, 5)
-      if (a > b * c + 5) {
-        params = [a, b, c]
+      // For hard, decide between regular templates and algebra templates
+      const useAlgebra = randomInt(1, 3) <= 2 // 2 out of 3 times use algebra
+      if (useAlgebra) {
+        params = []
       } else {
-        continue
+        const a = randomInt(20, 100)
+        const b = randomInt(2, 10)
+        const c = randomInt(2, 5)
+        if (a > b * c + 5) {
+          params = [a, b, c]
+        } else {
+          continue
+        }
       }
     } else if (difficulty === 'medium') {
-      params = [randomInt(5, 20), randomInt(2, 10)]
+      // For medium, decide between regular templates and algebra templates
+      const useAlgebra = randomInt(1, 3) === 1 // 1 out of 3 times use algebra
+      if (useAlgebra) {
+        params = [randomInt(5, 20), randomInt(3, 10)]
+      } else {
+        params = [randomInt(5, 20), randomInt(2, 10)]
+      }
     } else {
       params = [randomInt(1, 20), randomInt(1, 20)]
     }
@@ -150,7 +211,7 @@ function generateWordProblemQuestions(difficulty, count) {
     const templateIdx = questions.length % templates[difficulty].length
     const { q, ans } = templates[difficulty][templateIdx](...params)
     
-    if (!used.has(q)) {
+    if (q && !used.has(q)) {
       used.add(q)
       questions.push({ question: q, answer: ans })
     }
